@@ -9,9 +9,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- JSZip for downloading files together -->
+    <!-- JSZip & jsPDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <!-- jsPDF for converting images to PDF document -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     
     <!-- Custom Tailwind Configuration -->
@@ -76,7 +75,7 @@
 
         #toastContainer {
             position: fixed; bottom: 24px; right: 24px;
-            display: flex; flex-direction: column; gap: 12px; z-index: 50;
+            display: flex; flex-direction: column; gap: 12px; z-index: 99999;
         }
         .toast {
             background: white; border-radius: 12px; padding: 12px 20px;
@@ -95,10 +94,42 @@
 </head>
 <body class="py-8 px-4 flex justify-center items-start">
 
+    <!-- System Overlays -->
     <div id="flashOverlay"></div>
     <div id="toastContainer"></div>
 
-    <main class="w-full max-w-5xl glass-card rounded-[32px] overflow-hidden">
+    <!-- PREVIEW & QUICK EXPORT MODAL -->
+    <div id="previewModal" class="hidden fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex-col items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <button id="closeModal" class="absolute top-6 right-8 text-white hover:text-red-400 text-3xl transition-colors ui-btn"><i class="fa-solid fa-xmark"></i></button>
+        
+        <div class="w-full max-w-5xl bg-gray-900 rounded-3xl p-5 shadow-2xl flex flex-col gap-4 border border-gray-700">
+            <div class="relative w-full h-[65vh] bg-black rounded-2xl overflow-hidden flex items-center justify-center shadow-inner">
+                <img id="previewImage" src="" class="max-w-full max-h-full object-contain">
+            </div>
+            
+            <div class="flex flex-wrap items-center justify-between gap-4 bg-gray-800 p-5 rounded-2xl border border-gray-700">
+                <div class="text-white">
+                    <h3 class="font-bold text-xl text-brand-primary" id="previewTitle">Frame_001</h3>
+                    <p class="text-gray-400 text-sm mt-1" id="previewInfo">1920x1080 • Originally captured as PDF</p>
+                </div>
+                
+                <div class="flex flex-wrap gap-3">
+                    <p class="w-full text-xs text-gray-500 mb-1 text-right font-medium">Save this frame directly as:</p>
+                    <button onclick="app.downloadSingle('png')" class="bg-gray-700 hover:bg-brand-primary text-white px-5 py-2.5 rounded-xl font-semibold transition-all shadow-md flex items-center gap-2 border border-gray-600 hover:border-brand-primary ui-btn">
+                        <i class="fa-regular fa-image"></i> PNG
+                    </button>
+                    <button onclick="app.downloadSingle('jpeg')" class="bg-gray-700 hover:bg-brand-primary text-white px-5 py-2.5 rounded-xl font-semibold transition-all shadow-md flex items-center gap-2 border border-gray-600 hover:border-brand-primary ui-btn">
+                        <i class="fa-solid fa-image"></i> JPG
+                    </button>
+                    <button onclick="app.downloadSingle('pdf')" class="bg-gray-700 hover:bg-red-500 text-white px-5 py-2.5 rounded-xl font-semibold transition-all shadow-md flex items-center gap-2 border border-gray-600 hover:border-red-500 ui-btn">
+                        <i class="fa-solid fa-file-pdf"></i> PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <main class="w-full max-w-5xl glass-card rounded-[32px] overflow-hidden relative z-10">
         
         <header class="px-8 pt-8 pb-4 flex justify-between items-center border-b border-gray-100/50">
             <div class="flex items-center gap-3">
@@ -109,7 +140,7 @@
                     <h1 class="text-2xl font-bold text-gray-800 tracking-tight">FrameMaster <span class="text-brand-primary">Pro</span></h1>
                     <div class="flex items-center gap-2 mt-0.5">
                         <span class="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]"></span>
-                        <p class="text-xs text-gray-500 font-medium">Smart Multi-Format Export</p>
+                        <p class="text-xs text-gray-500 font-medium">Bulk Converter Active</p>
                     </div>
                 </div>
             </div>
@@ -141,8 +172,6 @@
                 <div class="bg-white rounded-[24px] p-6 shadow-soft border border-gray-50 flex flex-col gap-6">
                     
                     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-5">
-                        
-                        <!-- Interval Settings -->
                         <div class="flex items-center gap-2">
                             <i class="fa-solid fa-stopwatch text-brand-primary"></i>
                             <span class="font-semibold text-sm text-gray-700">Interval:</span>
@@ -150,7 +179,6 @@
                         </div>
 
                         <div class="flex gap-4">
-                            <!-- Format Settings -->
                             <div class="flex items-center gap-2">
                                 <i class="fa-solid fa-file-image text-brand-primary"></i>
                                 <select id="exportFormat" class="bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-lg focus:ring-brand-primary focus:border-brand-primary block p-2 outline-none cursor-pointer shadow-sm">
@@ -160,7 +188,6 @@
                                 </select>
                             </div>
 
-                            <!-- Upscale/Resolution Settings -->
                             <div class="flex items-center gap-2">
                                 <i class="fa-solid fa-expand text-brand-primary"></i>
                                 <select id="resolutionScale" class="bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-lg focus:ring-brand-primary focus:border-brand-primary block p-2 outline-none cursor-pointer shadow-sm">
@@ -173,7 +200,6 @@
                         </div>
                     </div>
 
-                    <!-- Capture Buttons -->
                     <div class="flex justify-center items-center gap-4">
                         <button id="btnBack" class="w-12 h-12 rounded-full bg-gray-50 text-gray-600 border border-gray-200 flex items-center justify-center hover:bg-brand-light hover:text-brand-dark hover:border-brand-primary ui-btn shadow-sm">
                             <i class="fa-solid fa-backward-step text-sm"></i>
@@ -208,12 +234,21 @@
                                 <input type="text" id="projectName" placeholder="Project Name (Opt)" class="bg-transparent border-none outline-none text-sm text-gray-700 w-32 focus:w-40 transition-all placeholder-gray-400">
                             </div>
 
-                            <!-- Multi-page PDF Export Button -->
                             <button id="btnDownloadPDF" disabled title="Combine all frames into one PDF file" class="disabled:opacity-50 disabled:cursor-not-allowed bg-white border-2 border-red-500 text-red-500 hover:bg-red-50 hover:shadow-md px-5 py-2 rounded-full font-bold text-sm transition-all shadow-sm flex items-center gap-2 ui-btn">
-                                <i class="fa-solid fa-file-pdf"></i> Export PDF
+                                <i class="fa-solid fa-file-pdf"></i> Export Multi-PDF
                             </button>
 
-                            <!-- ZIP Download Button -->
+                            <!-- NEW: BULK FORMAT CONVERTER FOR ZIP -->
+                            <div class="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-full pl-3 pr-1 py-1 shadow-sm">
+                                <span class="text-[11px] font-bold text-blue-800 uppercase tracking-wide">ZIP As:</span>
+                                <select id="zipFormat" class="bg-white border border-blue-200 rounded-full text-brand-dark text-xs font-bold px-3 py-1.5 outline-none cursor-pointer shadow-sm hover:border-brand-primary transition-colors">
+                                    <option value="original">Original Format</option>
+                                    <option value="png">All to PNG</option>
+                                    <option value="jpeg">All to JPG</option>
+                                    <option value="pdf">All to PDF (Separate)</option>
+                                </select>
+                            </div>
+
                             <button id="btnDownload" disabled title="Download frames in a ZIP archive" class="disabled:opacity-50 disabled:cursor-not-allowed bg-gray-900 text-white hover:bg-black px-6 py-2.5 rounded-full font-bold text-sm transition-all shadow-md flex items-center gap-2 ui-btn">
                                 <i class="fa-solid fa-file-zipper"></i> Download ZIP
                             </button>
@@ -243,6 +278,7 @@
                 this.jumpIntervals = [0.1, 0.5, 1.0, 2.0, 5.0];
                 this.currentInterval = 0.5;
                 this.frameCounterId = 0; 
+                this.currentPreviewId = null; 
                 
                 this.elements = {
                     uploadBox: document.getElementById('uploadBox'),
@@ -253,6 +289,7 @@
                     exportFormat: document.getElementById('exportFormat'),
                     resolutionScale: document.getElementById('resolutionScale'),
                     projectName: document.getElementById('projectName'), 
+                    zipFormat: document.getElementById('zipFormat'), // New Zip Bulk Format Input
                     btnBack: document.getElementById('btnBack'),
                     btnForward: document.getElementById('btnForward'),
                     btnCapture: document.getElementById('btnCapture'),
@@ -263,7 +300,13 @@
                     emptyState: document.getElementById('emptyState'),
                     frameCount: document.getElementById('frameCount'),
                     toastContainer: document.getElementById('toastContainer'),
-                    flashOverlay: document.getElementById('flashOverlay')
+                    flashOverlay: document.getElementById('flashOverlay'),
+                    
+                    previewModal: document.getElementById('previewModal'),
+                    previewImage: document.getElementById('previewImage'),
+                    previewTitle: document.getElementById('previewTitle'),
+                    previewInfo: document.getElementById('previewInfo'),
+                    closeModal: document.getElementById('closeModal')
                 };
 
                 this.init();
@@ -278,23 +321,15 @@
             renderJumpControls() {
                 const container = this.elements.jumpControls;
                 container.innerHTML = '';
-                
                 this.jumpIntervals.forEach(val => {
                     const label = document.createElement('label');
                     label.className = "cursor-pointer";
                     const isChecked = val === this.currentInterval;
-                    
                     label.innerHTML = `
                         <input type="radio" name="jumpTime" value="${val}" ${isChecked ? 'checked' : ''} class="hidden peer">
-                        <div class="px-3 py-1.5 text-[13px] font-bold rounded-lg text-gray-500 peer-checked:bg-brand-primary peer-checked:text-white transition-all shadow-sm peer-checked:shadow-md hover:bg-gray-100 peer-checked:hover:bg-brand-primary">
-                            ${val}s
-                        </div>
+                        <div class="px-3 py-1.5 text-[13px] font-bold rounded-lg text-gray-500 peer-checked:bg-brand-primary peer-checked:text-white transition-all shadow-sm peer-checked:shadow-md hover:bg-gray-100 peer-checked:hover:bg-brand-primary">${val}s</div>
                     `;
-                    
-                    label.querySelector('input').addEventListener('change', (e) => {
-                        this.currentInterval = parseFloat(e.target.value);
-                    });
-                    
+                    label.querySelector('input').addEventListener('change', (e) => this.currentInterval = parseFloat(e.target.value));
                     container.appendChild(label);
                 });
             }
@@ -308,17 +343,21 @@
                 this.elements.btnDownloadPDF.addEventListener('click', () => this.downloadCombinedPDF());
                 this.elements.btnClearAll.addEventListener('click', () => this.clearAllFrames());
 
+                this.elements.closeModal.addEventListener('click', () => this.closePreviewModal());
+                
                 window.addEventListener('beforeunload', (e) => {
-                    if (this.frames.length > 0) {
-                        e.preventDefault();
-                        e.returnValue = ''; 
-                    }
+                    if (this.frames.length > 0) { e.preventDefault(); e.returnValue = ''; }
                 });
             }
 
             bindKeyboardShortcuts() {
                 document.addEventListener('keydown', (e) => {
+                    if (e.code === 'Escape' && !this.elements.previewModal.classList.contains('hidden')) {
+                        this.closePreviewModal(); return;
+                    }
                     if (!this.elements.videoPlayer.src || e.target.tagName === 'INPUT') return;
+                    if (!this.elements.previewModal.classList.contains('hidden')) return; 
+
                     switch(e.code) {
                         case 'Space':
                             e.preventDefault();
@@ -335,27 +374,21 @@
             handleUpload(event) {
                 const file = event.target.files[0];
                 if (!file) return;
-
                 const fileURL = URL.createObjectURL(file);
                 this.elements.videoPlayer.src = fileURL;
-                
                 this.elements.uploadBox.classList.add('hidden');
                 this.elements.workspace.classList.remove('hidden');
                 this.elements.workspace.classList.add('flex');
-                
                 this.clearAllFrames();
-                
                 const fileNameWithoutExt = file.name.split('.').slice(0, -1).join('.');
                 this.elements.projectName.value = fileNameWithoutExt.replace(/[^a-zA-Z0-9 ]/g, "").substring(0, 20);
-                
                 this.showToast('Video loaded successfully!', 'success');
             }
 
             seekVideo(timeAmount) {
                 const video = this.elements.videoPlayer;
                 if (!video.src) return;
-                let newTime = video.currentTime + timeAmount;
-                video.currentTime = Math.max(0, Math.min(newTime, video.duration || 0));
+                video.currentTime = Math.max(0, Math.min(video.currentTime + timeAmount, video.duration || 0));
             }
 
             triggerFlash() {
@@ -368,7 +401,6 @@
             showToast(message, type = 'info') {
                 const toast = document.createElement('div');
                 toast.className = 'toast';
-                
                 let icon = '';
                 if(type === 'success') icon = '<i class="fa-solid fa-circle-check text-green-500 text-lg"></i>';
                 else if(type === 'error') icon = '<i class="fa-solid fa-triangle-exclamation text-red-500 text-lg"></i>';
@@ -399,7 +431,6 @@
 
                 const format = this.elements.exportFormat.value; 
                 const scaleMultiplier = parseFloat(this.elements.resolutionScale.value);
-
                 this.frameCounterId++;
                 const currentId = this.frameCounterId;
 
@@ -408,7 +439,6 @@
                 canvas.height = video.videoHeight * scaleMultiplier;
                 
                 const ctx = canvas.getContext('2d', { alpha: false });
-                
                 if (scaleMultiplier > 1) {
                     ctx.imageSmoothingEnabled = true;
                     ctx.imageSmoothingQuality = 'high';
@@ -416,68 +446,123 @@
                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
                 const thumbCanvas = document.createElement('canvas');
-                const thumbWidth = 200; 
-                thumbCanvas.width = thumbWidth;
-                thumbCanvas.height = (video.videoHeight / video.videoWidth) * thumbWidth;
+                thumbCanvas.width = 200; 
+                thumbCanvas.height = (video.videoHeight / video.videoWidth) * thumbCanvas.width;
                 const thumbCtx = thumbCanvas.getContext('2d', { alpha: false });
                 thumbCtx.drawImage(video, 0, 0, thumbCanvas.width, thumbCanvas.height);
                 
                 const thumbDataURL = thumbCanvas.toDataURL('image/jpeg', 0.6);
                 this.renderThumbnail(thumbDataURL, currentId, format, scaleMultiplier);
 
-                // We generate the raw image blob first (needed for both zip and combined pdf export)
                 const imgMimeType = format === 'jpeg' ? 'image/jpeg' : 'image/png';
                 const quality = format === 'jpeg' ? 0.95 : 1.0; 
                 
                 canvas.toBlob((imageBlob) => {
-                    
-                    // If user selected PDF from the dropdown, we create an individual PDF file
                     if (format === 'pdf') {
                         setTimeout(() => {
                             try {
                                 const { jsPDF } = window.jspdf;
                                 const orientation = canvas.width > canvas.height ? 'l' : 'p';
-                                const pdf = new jsPDF({
-                                    orientation: orientation,
-                                    unit: 'px',
-                                    format: [canvas.width, canvas.height]
-                                });
-
-                                // Convert blob to DataURL to embed in PDF
+                                const pdf = new jsPDF({ orientation: orientation, unit: 'px', format: [canvas.width, canvas.height] });
                                 const reader = new FileReader();
                                 reader.onload = (e) => {
                                     pdf.addImage(e.target.result, 'PNG', 0, 0, canvas.width, canvas.height);
                                     const pdfBlob = pdf.output('blob');
-
                                     this.frames.push({ 
-                                        id: currentId, 
-                                        blob: pdfBlob,        // The PDF file for the ZIP download
-                                        imageBlob: imageBlob, // Hidden raw image for the Combined PDF generator
-                                        extension: 'pdf',
-                                        width: canvas.width,
-                                        height: canvas.height
+                                        id: currentId, blob: pdfBlob, imageBlob: imageBlob, 
+                                        extension: 'pdf', width: canvas.width, height: canvas.height
                                     });
                                     this.updateGalleryState();
                                 };
                                 reader.readAsDataURL(imageBlob);
                             } catch (error) {
-                                console.error("PDF Error:", error);
+                                console.error(error);
                                 this.showToast('Failed to create PDF', 'error');
                             }
                         }, 50); 
                     } else {
-                        // Standard Image Format
                         this.frames.push({ 
-                            id: currentId, 
-                            blob: imageBlob,      // Image file for ZIP
-                            imageBlob: imageBlob, // Also image file for Combined PDF generator
-                            extension: format === 'jpeg' ? 'jpg' : 'png',
-                            width: canvas.width,
-                            height: canvas.height
+                            id: currentId, blob: imageBlob, imageBlob: imageBlob,
+                            extension: format === 'jpeg' ? 'jpg' : 'png', width: canvas.width, height: canvas.height
                         });
                         this.updateGalleryState();
                     }
                 }, imgMimeType, quality);
+            }
+
+            openPreviewModal(id) {
+                const frame = this.frames.find(f => f.id === id);
+                if (!frame) return;
+                this.currentPreviewId = id;
+
+                const imgUrl = URL.createObjectURL(frame.imageBlob); 
+                this.elements.previewImage.src = imgUrl;
+                this.elements.previewTitle.innerText = `Frame_${this.padNumber(id)}`;
+                this.elements.previewInfo.innerText = `${frame.width}x${frame.height}px • Originally captured as ${frame.extension.toUpperCase()}`;
+
+                this.elements.previewModal.classList.remove('hidden');
+                this.elements.previewModal.classList.add('flex');
+                setTimeout(() => this.elements.previewModal.classList.remove('opacity-0'), 10);
+            }
+
+            closePreviewModal() {
+                this.elements.previewModal.classList.add('opacity-0');
+                setTimeout(() => {
+                    this.elements.previewModal.classList.add('hidden');
+                    this.elements.previewModal.classList.remove('flex');
+                    this.elements.previewImage.src = ""; 
+                    this.currentPreviewId = null;
+                }, 300);
+            }
+
+            async downloadSingle(targetFormat) {
+                if (!this.currentPreviewId) return;
+                const frame = this.frames.find(f => f.id === this.currentPreviewId);
+                if (!frame) return;
+
+                const loadingToast = this.showToast(`Preparing ${targetFormat.toUpperCase()} file...`, 'loading');
+
+                try {
+                    let finalBlob;
+                    let ext = targetFormat === 'jpeg' ? 'jpg' : targetFormat;
+
+                    if (targetFormat === 'pdf') {
+                        const { jsPDF } = window.jspdf;
+                        const orientation = frame.width > frame.height ? 'l' : 'p';
+                        const pdf = new jsPDF({ orientation: orientation, unit: 'px', format: [frame.width, frame.height] });
+                        const dataUrl = await this.blobToDataURL(frame.imageBlob);
+                        const imgType = (frame.extension === 'jpg' || frame.extension === 'jpeg') ? 'JPEG' : 'PNG';
+                        pdf.addImage(dataUrl, imgType, 0, 0, frame.width, frame.height);
+                        finalBlob = pdf.output('blob');
+                    } else {
+                        const dataUrl = await this.blobToDataURL(frame.imageBlob);
+                        const img = new Image();
+                        img.src = dataUrl;
+                        await new Promise(res => img.onload = res);
+                        const canvas = document.createElement('canvas');
+                        canvas.width = frame.width; canvas.height = frame.height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0);
+                        const mime = targetFormat === 'jpeg' ? 'image/jpeg' : 'image/png';
+                        const quality = targetFormat === 'jpeg' ? 0.95 : 1.0;
+                        finalBlob = await new Promise(res => canvas.toBlob(res, mime, quality));
+                    }
+
+                    const rawName = this.elements.projectName.value.trim() || 'FrameMaster';
+                    const fileName = `${rawName}_${this.padNumber(frame.id)}.${ext}`;
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(finalBlob);
+                    link.download = fileName;
+                    link.click();
+                    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+                    
+                    loadingToast.remove();
+                    this.showToast(`Successfully saved as ${ext.toUpperCase()}`, 'success');
+                } catch(e) {
+                    console.error(e);
+                    loadingToast.remove();
+                    this.showToast('Error converting file.', 'error');
+                }
             }
 
             renderThumbnail(thumbURL, id, format, scale) {
@@ -486,12 +571,13 @@
                 }
 
                 const card = document.createElement('div');
-                card.className = "frame-card flex-shrink-0 bg-white p-2 rounded-[16px] shadow-sm border border-gray-100 w-40 relative group transition-all hover:shadow-md";
+                card.className = "frame-card flex-shrink-0 bg-white p-2 rounded-[16px] shadow-sm border border-gray-100 w-40 relative group transition-all hover:shadow-md cursor-pointer";
                 card.dataset.id = id;
+                card.onclick = (e) => { if(!e.target.closest('button')) this.openPreviewModal(id); };
                 
                 const img = document.createElement('img');
                 img.src = thumbURL;
-                img.className = "w-full h-24 object-cover rounded-[10px]";
+                img.className = "w-full h-24 object-cover rounded-[10px] group-hover:opacity-90 transition-opacity";
                 
                 const textWrap = document.createElement('div');
                 textWrap.className = "flex justify-between items-center mt-2 px-1";
@@ -502,12 +588,12 @@
                 nameBadge.innerText = `..._${this.padNumber(id)}.${extStr}`;
 
                 const deleteBtn = document.createElement('button');
-                deleteBtn.className = "delete-overlay absolute top-3 right-3 bg-red-500 text-white w-7 h-7 rounded-full flex items-center justify-center opacity-0 transition-opacity shadow-lg hover:bg-red-600";
+                deleteBtn.className = "delete-overlay absolute top-3 right-3 bg-red-500 text-white w-7 h-7 rounded-full flex items-center justify-center opacity-0 transition-opacity shadow-lg hover:bg-red-600 z-10";
                 deleteBtn.innerHTML = '<i class="fa-solid fa-trash text-xs"></i>';
-                deleteBtn.onclick = () => this.removeFrame(id, card);
+                deleteBtn.onclick = (e) => { e.stopPropagation(); this.removeFrame(id, card); };
 
                 const badgeContainer = document.createElement('div');
-                badgeContainer.className = "absolute top-3 left-3 flex flex-col gap-1";
+                badgeContainer.className = "absolute top-3 left-3 flex flex-col gap-1 pointer-events-none";
 
                 if (format === 'pdf') {
                     const pdfIcon = document.createElement('div');
@@ -523,14 +609,8 @@
                     badgeContainer.appendChild(scaleIcon);
                 }
                 
-                if(badgeContainer.children.length > 0) {
-                    card.appendChild(badgeContainer);
-                }
-
-                textWrap.appendChild(nameBadge);
-                card.appendChild(img);
-                card.appendChild(textWrap);
-                card.appendChild(deleteBtn);
+                if(badgeContainer.children.length > 0) card.appendChild(badgeContainer);
+                textWrap.appendChild(nameBadge); card.appendChild(img); card.appendChild(textWrap); card.appendChild(deleteBtn);
                 
                 this.elements.gallery.appendChild(card);
                 this.elements.gallery.parentElement.scrollLeft = this.elements.gallery.parentElement.scrollWidth;
@@ -544,8 +624,7 @@
             }
 
             clearAllFrames() {
-                this.frames = [];
-                this.frameCounterId = 0;
+                this.frames = []; this.frameCounterId = 0;
                 this.elements.gallery.innerHTML = '';
                 this.elements.gallery.appendChild(this.elements.emptyState);
                 this.updateGalleryState();
@@ -554,18 +633,14 @@
             updateGalleryState() {
                 const count = this.frames.length;
                 this.elements.frameCount.innerText = count;
-                
                 const hasFrames = count > 0;
                 this.elements.btnDownload.disabled = !hasFrames;
                 this.elements.btnDownloadPDF.disabled = !hasFrames; 
                 
-                if(hasFrames) {
-                    this.elements.btnClearAll.classList.remove('hidden');
-                } else {
+                if(hasFrames) this.elements.btnClearAll.classList.remove('hidden');
+                else {
                     this.elements.btnClearAll.classList.add('hidden');
-                    if (!this.elements.gallery.contains(this.elements.emptyState)) {
-                        this.elements.gallery.appendChild(this.elements.emptyState);
-                    }
+                    if (!this.elements.gallery.contains(this.elements.emptyState)) this.elements.gallery.appendChild(this.elements.emptyState);
                 }
             }
 
@@ -578,85 +653,101 @@
                 });
             }
 
-            // Combine all frames into a single PDF
             async downloadCombinedPDF() {
                 if (this.frames.length === 0) return;
-
                 const loadingToast = this.showToast(`Creating PDF Document with ${this.frames.length} frames...`, 'loading');
-                this.elements.btnDownload.disabled = true;
-                this.elements.btnDownloadPDF.disabled = true;
-                this.elements.btnCapture.disabled = true;
+                this.elements.btnDownload.disabled = true; this.elements.btnDownloadPDF.disabled = true; this.elements.btnCapture.disabled = true;
                 
                 try {
                     const { jsPDF } = window.jspdf;
                     let pdf = null;
-
                     for (let i = 0; i < this.frames.length; i++) {
                         const frame = this.frames[i];
-                        
-                        // We strictly use `imageBlob` (the raw PNG/JPG) for stitching the multi-page PDF
-                        // Even if the user selected 'PDF' from the dropdown and `frame.blob` is a PDF file.
                         const dataUrl = await this.blobToDataURL(frame.imageBlob);
-                        
                         const orientation = frame.width > frame.height ? 'l' : 'p';
                         const format = [frame.width, frame.height];
 
-                        if (i === 0) {
-                            pdf = new jsPDF({ orientation: orientation, unit: 'px', format: format });
-                        } else {
-                            pdf.addPage(format, orientation);
-                        }
+                        if (i === 0) pdf = new jsPDF({ orientation: orientation, unit: 'px', format: format });
+                        else pdf.addPage(format, orientation);
 
-                        // Determine image type based on original capture format
                         const imgType = (frame.extension === 'jpg' || frame.extension === 'jpeg') ? 'JPEG' : 'PNG';
                         pdf.addImage(dataUrl, imgType, 0, 0, frame.width, frame.height);
                     }
                     
                     const rawName = this.elements.projectName.value.trim();
                     const projectName = rawName ? rawName.replace(/[^a-zA-Z0-9_-]/g, '_') : 'FrameMaster';
-                    
                     pdf.save(`${projectName}_Storyboard.pdf`);
                     
                     loadingToast.remove();
                     this.showToast('PDF Document exported successfully!', 'success');
                 } catch (err) {
-                    console.error(err);
-                    loadingToast.remove();
-                    this.showToast('Failed to generate PDF.', 'error');
+                    console.error(err); loadingToast.remove(); this.showToast('Failed to generate PDF.', 'error');
                 } finally {
-                    this.elements.btnDownload.disabled = false;
-                    this.elements.btnDownloadPDF.disabled = false;
-                    this.elements.btnCapture.disabled = false;
+                    this.elements.btnDownload.disabled = false; this.elements.btnDownloadPDF.disabled = false; this.elements.btnCapture.disabled = false;
                 }
             }
 
-            // Download as ZIP archive
+            // MODIFIED FOR BULK CONVERSION
             async downloadZip() {
                 if (this.frames.length === 0) return;
 
-                const loadingToast = this.showToast(`Zipping ${this.frames.length} files...`, 'loading');
-                this.elements.btnDownload.disabled = true;
-                this.elements.btnDownloadPDF.disabled = true;
-                this.elements.btnCapture.disabled = true;
+                const zipFormat = this.elements.zipFormat.value; // Get the user's bulk conversion choice
+                const isConverting = zipFormat !== 'original';
+                
+                let msg = `Zipping ${this.frames.length} files...`;
+                if (isConverting) msg = `Converting ${this.frames.length} files to ${zipFormat.toUpperCase()} & Zipping...`;
+                
+                const loadingToast = this.showToast(msg, 'loading');
+                this.elements.btnDownload.disabled = true; this.elements.btnDownloadPDF.disabled = true; this.elements.btnCapture.disabled = true;
                 
                 try {
                     const zip = new JSZip();
-                    
                     const rawName = this.elements.projectName.value.trim();
                     const projectName = rawName ? rawName.replace(/[^a-zA-Z0-9_-]/g, '_') : 'FrameMaster';
 
-                    this.frames.forEach((frame) => {
-                        const fileName = `${projectName}_${this.padNumber(frame.id)}.${frame.extension}`;
-                        // For ZIP we use `frame.blob` which could be an actual PDF file, PNG, or JPG
-                        zip.file(fileName, frame.blob);
-                    });
+                    for (let i = 0; i < this.frames.length; i++) {
+                        const frame = this.frames[i];
+                        let finalBlob = frame.blob;
+                        let ext = frame.extension;
+
+                        // Bulk Conversion Logic
+                        if (isConverting && zipFormat !== frame.extension) {
+                            if (zipFormat === 'pdf') {
+                                const { jsPDF } = window.jspdf;
+                                const orientation = frame.width > frame.height ? 'l' : 'p';
+                                const pdf = new jsPDF({ orientation: orientation, unit: 'px', format: [frame.width, frame.height] });
+                                const dataUrl = await this.blobToDataURL(frame.imageBlob);
+                                const imgType = (frame.extension === 'jpg' || frame.extension === 'jpeg') ? 'JPEG' : 'PNG';
+                                pdf.addImage(dataUrl, imgType, 0, 0, frame.width, frame.height);
+                                finalBlob = pdf.output('blob');
+                                ext = 'pdf';
+                            } else {
+                                const dataUrl = await this.blobToDataURL(frame.imageBlob);
+                                const img = new Image();
+                                img.src = dataUrl;
+                                await new Promise(res => img.onload = res);
+
+                                const canvas = document.createElement('canvas');
+                                canvas.width = frame.width; canvas.height = frame.height;
+                                const ctx = canvas.getContext('2d');
+                                ctx.drawImage(img, 0, 0);
+
+                                const mime = zipFormat === 'jpeg' ? 'image/jpeg' : 'image/png';
+                                const quality = zipFormat === 'jpeg' ? 0.95 : 1.0;
+                                finalBlob = await new Promise(res => canvas.toBlob(res, mime, quality));
+                                ext = zipFormat === 'jpeg' ? 'jpg' : 'png';
+                            }
+                        }
+
+                        const fileName = `${projectName}_${this.padNumber(frame.id)}.${ext}`;
+                        zip.file(fileName, finalBlob);
+                    }
 
                     const content = await zip.generateAsync({ type: "blob" });
                     const link = document.createElement('a');
                     link.href = URL.createObjectURL(content);
                     link.download = `${projectName}_Archive.zip`;
                     link.click();
-                    
                     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
                     
                     loadingToast.remove();
@@ -666,16 +757,12 @@
                     loadingToast.remove();
                     this.showToast('Failed to create ZIP file.', 'error');
                 } finally {
-                    this.elements.btnDownload.disabled = false;
-                    this.elements.btnDownloadPDF.disabled = false;
-                    this.elements.btnCapture.disabled = false;
+                    this.elements.btnDownload.disabled = false; this.elements.btnDownloadPDF.disabled = false; this.elements.btnCapture.disabled = false;
                 }
             }
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
-            window.app = new FrameExtractorApp();
-        });
+        document.addEventListener('DOMContentLoaded', () => { window.app = new FrameExtractorApp(); });
     </script>
 </body>
 </html>
